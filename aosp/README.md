@@ -30,6 +30,7 @@ source ~/.profile
 ./scripts/40-build-apps.sh     # Gradle-build the Holy apps, drop APKs into vendor/holy
 ./scripts/50-build-aosp.sh     # build the image: lunch holy_<base>-trunk_staging-userdebug; m
 ./scripts/60-run-emulator.sh   # boot it
+./scripts/70-package-vm.sh     # optional: VM bundle for the Holy Cart OS Android app (arm64 Cuttlefish only)
 ```
 
 Steps 30 and 40 are optional: skip 30 to use AOSP's stock prebuilt kernel,
@@ -60,9 +61,34 @@ skip 40 to build a plain image.
 |---|---|---|
 | `sdk_phone64_x86_64` (default) | Android Emulator window | Nothing extra to install |
 | `aosp_cf_x86_64_phone` | Cuttlefish, view at `https://localhost:8443` | Install the host packages from [google/android-cuttlefish](https://github.com/google/android-cuttlefish) first |
+| `aosp_cf_arm64_only_phone` | The **Holy Cart OS** Android app (QEMU on the phone), see below | Cuttlefish host packages, `qemu-system-arm`, `qemu-utils` |
 
 A real phone (Pixel) would add device trees and vendor blobs; the same
 `holy.mk` can be inherited from that device's product.
+
+## Running Holy OS as an Android app
+
+The **Holy Cart OS** app (a flavor of
+[IntellijCommunityAndroidCentral](https://github.com/TheMasihZn/IntellijCommunityAndroidCentral))
+boots Holy OS in a QEMU virtual machine on an arm64 phone such as the Galaxy Z Fold, without root.
+It needs an arm64 Cuttlefish build, packed as a VM bundle:
+
+```bash
+export BASE_PRODUCT=aosp_cf_arm64_only_phone
+./scripts/40-build-apps.sh       # optional, as above
+./scripts/50-build-aosp.sh       # skip 30-build-kernel.sh: it builds an x86_64 kernel
+./scripts/70-package-vm.sh       # -> $WORK_ROOT/out/holycart-vm-<date>.tar
+```
+
+`70-package-vm.sh` starts Cuttlefish once with its QEMU backend (`--vm_manager=qemu_cli`, KeyMint
+and Gatekeeper in the guest, no WebRTC, no TAP network), copies the QEMU command line and disk
+images, and stops it again. `vm-args.py` rewrites that command line for the phone: software CPU,
+no host daemons or vsock, QEMU user networking, the screen on QEMU's VNC server, and a virtio
+tablet for touch. Copy the `.tar` to the phone's Download folder and install it in the app.
+
+Set `VM_X_RES`, `VM_Y_RES` and `VM_DPI` to change the virtual phone's screen
+(default 1080x1300 at 240 dpi). The phone has no hardware virtualization for apps, so Holy OS runs
+several times slower there than on a PC.
 
 ## Adding an app (e.g. the keyboard)
 
